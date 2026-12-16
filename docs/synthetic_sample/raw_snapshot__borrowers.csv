@@ -1,0 +1,9 @@
+borrower_id,name,phone,email
+SYN-BRW-000001,Demo Borrower 00001,+00-0000-000001,borrower00001@example.invalid
+SYN-BRW-000002,Demo Borrower 00002,+00-0000-000002,borrower00002@example.invalid
+SYN-BRW-000003,Demo Borrower 00003,+00-0000-000003,borrower00003@example.invalid
+SYN-BRW-000004,Demo Borrower 00004,+00-0000-000004,borrower00004@example.invalid
+SYN-BRW-000005,Demo Borrower 00005,+00-0000-000005,borrower00005@example.invalid
+SYN-BRW-000006,Demo Borrower 00006,+00-0000-000006,borrower00006@example.invalid
+SYN-BRW-000007,Demo Borrower 00007,+00-0000-000007,borrower00007@example.invalid
+SYN-BRW-000008,Demo Borrower 00008,+00-0000-000008,borrower00008@example.invalid

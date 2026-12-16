@@ -1,0 +1,506 @@
+{
+  "run_at": "2026-12-16T16:57:48.375575+05:30",
+  "definition": "Trusted templates against generated CSVs (data/demo/release, seed 20260101, 3000 accounts). Unsupported diagnostics do not represent executed forensic analyses. rows holds the first 5 rows; all_rows_sha256 is SHA-256 of json.dumps(all rows, default=str, sort_keys=True). Regenerated after the post-audit SQL corrections.",
+  "summary": {
+    "executed": 14,
+    "unsupported": 2,
+    "failed": 0
+  },
+  "reference_templates": [
+    {
+      "file": "sql/01_raw_audit/01_inventory.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "table_name": "agents",
+          "rows": 60
+        },
+        {
+          "table_name": "borrowers",
+          "rows": 2550
+        },
+        {
+          "table_name": "calls",
+          "rows": 7543
+        },
+        {
+          "table_name": "payments",
+          "rows": 2837
+        }
+      ],
+      "row_count": 4,
+      "all_rows_sha256": "ef2b61f046fbd05a715ea6c892b23e2029d799e3ded173a2f3f7efa6fe0e1c86",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/02_staging/01_cast_and_contracts.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "payment_id": "SYN-PAYMENT-000069",
+          "account_id": "SYN-ACC-000072",
+          "event_at": "2026-08-05 06:58:47",
+          "amount": "18826.42",
+          "payment_status": "SUCCESS",
+          "payment_method": "NETBANKING",
+          "event_at_cast_failed": false,
+          "amount_cast_failed": false
+        },
+        {
+          "payment_id": "SYN-PAYMENT-000524",
+          "account_id": "SYN-ACC-000620",
+          "event_at": "2026-07-31 01:16:57",
+          "amount": "36265.44",
+          "payment_status": "PENDING",
+          "payment_method": "NACH",
+          "event_at_cast_failed": false,
+          "amount_cast_failed": false
+        },
+        {
+          "payment_id": "SYN-PAYMENT-001758",
+          "account_id": "SYN-ACC-001918",
+          "event_at": "2026-04-10 13:27:26",
+          "amount": "4507.80",
+          "payment_status": "SUCCESS",
+          "payment_method": "UPI",
+          "event_at_cast_failed": false,
+          "amount_cast_failed": false
+        },
+        {
+          "payment_id": "SYN-PAYMENT-000893",
+          "account_id": "SYN-ACC-001048",
+          "event_at": "2026-03-28 03:27:58",
+          "amount": "10734.12",
+          "payment_status": "SUCCESS",
+          "payment_method": "NACH",
+          "event_at_cast_failed": false,
+          "amount_cast_failed": false
+        },
+        {
+          "payment_id": "SYN-PAYMENT-002247",
+          "account_id": "SYN-ACC-002385",
+          "event_at": "2026-08-08 14:48:12",
+          "amount": "1178.27",
+          "payment_status": "SUCCESS",
+          "payment_method": "UPI",
+          "event_at_cast_failed": false,
+          "amount_cast_failed": false
+        }
+      ],
+      "row_count": 2837,
+      "all_rows_sha256": "0b9576d057d0ec5736a5a36039617f1fdba97122b5fa6c0883c58521f0c57f1d",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/03_clean/01_payment_dedup.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "payment_id": "SYN-PAYMENT-000170",
+          "raw_rows": 2,
+          "distinct_versions": 2,
+          "exact_duplicate_excess_rows": 0,
+          "conflicting_version_excess_rows": 1,
+          "multiplicity_type": "CONFLICTING_VERSIONS",
+          "resolution": "QUARANTINE_FOR_REVIEW"
+        },
+        {
+          "payment_id": "SYN-PAYMENT-000383",
+          "raw_rows": 2,
+          "distinct_versions": 2,
+          "exact_duplicate_excess_rows": 0,
+          "conflicting_version_excess_rows": 1,
+          "multiplicity_type": "CONFLICTING_VERSIONS",
+          "resolution": "QUARANTINE_FOR_REVIEW"
+        },
+        {
+          "payment_id": "SYN-PAYMENT-000430",
+          "raw_rows": 2,
+          "distinct_versions": 2,
+          "exact_duplicate_excess_rows": 0,
+          "conflicting_version_excess_rows": 1,
+          "multiplicity_type": "CONFLICTING_VERSIONS",
+          "resolution": "QUARANTINE_FOR_REVIEW"
+        },
+        {
+          "payment_id": "SYN-PAYMENT-001113",
+          "raw_rows": 2,
+          "distinct_versions": 2,
+          "exact_duplicate_excess_rows": 0,
+          "conflicting_version_excess_rows": 1,
+          "multiplicity_type": "CONFLICTING_VERSIONS",
+          "resolution": "QUARANTINE_FOR_REVIEW"
+        },
+        {
+          "payment_id": "SYN-PAYMENT-001185",
+          "raw_rows": 2,
+          "distinct_versions": 2,
+          "exact_duplicate_excess_rows": 0,
+          "conflicting_version_excess_rows": 1,
+          "multiplicity_type": "CONFLICTING_VERSIONS",
+          "resolution": "QUARANTINE_FOR_REVIEW"
+        }
+      ],
+      "row_count": 35,
+      "all_rows_sha256": "6833dbd1280a1c16d5f33a410881b79dd79f537fb3fe500452cfdea2b3d3a25a",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/04_golden/01_golden_reconciliation.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "source_table": "accounts",
+          "raw_rows": 3000,
+          "clean_rows": 3000,
+          "exact_duplicates_removed": 0,
+          "quarantined_rows": 0,
+          "golden_active_rows": 3000,
+          "raw_to_clean_check": true,
+          "clean_to_golden_check": true
+        },
+        {
+          "source_table": "calls",
+          "raw_rows": 7543,
+          "clean_rows": 7469,
+          "exact_duplicates_removed": 74,
+          "quarantined_rows": 22,
+          "golden_active_rows": 7447,
+          "raw_to_clean_check": true,
+          "clean_to_golden_check": true
+        },
+        {
+          "source_table": "campaigns",
+          "raw_rows": 24,
+          "clean_rows": 24,
+          "exact_duplicates_removed": 0,
+          "quarantined_rows": 0,
+          "golden_active_rows": 24,
+          "raw_to_clean_check": true,
+          "clean_to_golden_check": true
+        },
+        {
+          "source_table": "digital_events",
+          "raw_rows": 6806,
+          "clean_rows": 6806,
+          "exact_duplicates_removed": 0,
+          "quarantined_rows": 0,
+          "golden_active_rows": 6806,
+          "raw_to_clean_check": true,
+          "clean_to_golden_check": true
+        },
+        {
+          "source_table": "field_visits",
+          "raw_rows": 716,
+          "clean_rows": 716,
+          "exact_duplicates_removed": 0,
+          "quarantined_rows": 0,
+          "golden_active_rows": 716,
+          "raw_to_clean_check": true,
+          "clean_to_golden_check": true
+        }
+      ],
+      "row_count": 8,
+      "all_rows_sha256": "01a8b77f44bd283c47c5433d2d5e4bcaa897514077ffe11d976a002ce63fd0ed",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/04_golden/02_golden_keys.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "key_name": "account_id",
+          "treatment": "analytical spine; foreign keys checked in tests"
+        },
+        {
+          "key_name": "borrower_id",
+          "treatment": "recorded value with injected mismatches and blanks; not used for identity-level joins"
+        },
+        {
+          "key_name": "agent_id",
+          "treatment": "recorded value; not treated as a verified person"
+        },
+        {
+          "key_name": "payment_id / call_id",
+          "treatment": "record identifier; repeated in raw snapshots, see sql/03_clean/01_payment_dedup.sql"
+        }
+      ],
+      "row_count": 4,
+      "all_rows_sha256": "83808d4090df8dd0c6ce0dd00a0de303ed6b59ec87e08c1ab40cfc86c266fec0",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/05_metrics/01_recovery_rate.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "month_start": "2026-01-01 00:00:00",
+          "success_recovery": 6186318.199999998,
+          "eligible_outstanding": 259820882.9600008,
+          "recovery_rate": 0.023809934480718303
+        },
+        {
+          "month_start": "2026-02-01 00:00:00",
+          "success_recovery": 5685490.980000002,
+          "eligible_outstanding": 259820882.9600008,
+          "recovery_rate": 0.021882348005396002
+        },
+        {
+          "month_start": "2026-03-01 00:00:00",
+          "success_recovery": 5901646.220000005,
+          "eligible_outstanding": 259820882.9600008,
+          "recovery_rate": 0.022714287445896174
+        },
+        {
+          "month_start": "2026-04-01 00:00:00",
+          "success_recovery": 6808208.11,
+          "eligible_outstanding": 259820882.9600008,
+          "recovery_rate": 0.026203467682958025
+        },
+        {
+          "month_start": "2026-05-01 00:00:00",
+          "success_recovery": 5944337.499999994,
+          "eligible_outstanding": 259820882.9600008,
+          "recovery_rate": 0.022878597872039098
+        }
+      ],
+      "row_count": 7,
+      "all_rows_sha256": "cd327da4646e082709f21433b16e51bdfd987c8c91c4eeb126c680e010146f2e",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/05_metrics/02_feb_mar_mom.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "feb_mar_mom": 0.03801874644782277
+        }
+      ],
+      "row_count": 1,
+      "all_rows_sha256": "6eb15f2b8b5bcb508f1e862d92892eca17f30256d9d0889775f3b5f9176dcbf3",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/05_metrics/03_contact_rate.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "month_start": "2026-01-01 00:00:00",
+          "contact_rate": 0.3210702341137124,
+          "calls": 299
+        },
+        {
+          "month_start": "2026-02-01 00:00:00",
+          "contact_rate": 0.3679558011049724,
+          "calls": 905
+        },
+        {
+          "month_start": "2026-03-01 00:00:00",
+          "contact_rate": 0.36424474187380496,
+          "calls": 1046
+        },
+        {
+          "month_start": "2026-04-01 00:00:00",
+          "contact_rate": 0.33031674208144796,
+          "calls": 884
+        },
+        {
+          "month_start": "2026-05-01 00:00:00",
+          "contact_rate": 0.3469135802469136,
+          "calls": 1620
+        }
+      ],
+      "row_count": 8,
+      "all_rows_sha256": "14fa0a2b22c431283dc7aa3d43d3339253c3aa807e79a6cda3927f623bf89e71",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/05_metrics/04_channel_conversion_v2.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "channel": "CALL",
+          "touched_accounts": 2265,
+          "converted_accounts": 196,
+          "touched_without_payment": 2069,
+          "multi_channel_accounts": 1555,
+          "conversion_rate": 0.08653421633554084
+        },
+        {
+          "channel": "FIELD",
+          "touched_accounts": 633,
+          "converted_accounts": 25,
+          "touched_without_payment": 608,
+          "multi_channel_accounts": 604,
+          "conversion_rate": 0.03949447077409163
+        },
+        {
+          "channel": "SMS",
+          "touched_accounts": 841,
+          "converted_accounts": 36,
+          "touched_without_payment": 805,
+          "multi_channel_accounts": 805,
+          "conversion_rate": 0.04280618311533888
+        },
+        {
+          "channel": "WHATSAPP",
+          "touched_accounts": 968,
+          "converted_accounts": 49,
+          "touched_without_payment": 919,
+          "multi_channel_accounts": 916,
+          "conversion_rate": 0.0506198347107438
+        }
+      ],
+      "row_count": 4,
+      "all_rows_sha256": "1eb2c666fcda2485ce5fc43b9393019ea7318ff18630b831f63870acf278619a",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/06_forensics/01_payment_reference_reuse.sql",
+      "status": "executed",
+      "rows": [],
+      "row_count": 0,
+      "all_rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/06_forensics/02_ptp_maturity_anomalies.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "ptp_maturity_anomalies": 6
+        }
+      ],
+      "row_count": 1,
+      "all_rows_sha256": "305e8982b14abddf3a47c93e7f2193cd44a09ff06a16f2da581b2019b3000148",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/06_forensics/03_disposition_anomalies.sql",
+      "status": "unsupported",
+      "rows": [
+        {
+          "analysis_status": "unsupported",
+          "limitation": "Synthetic schema contains no disposition records or disposition_anomaly_flag; disposition anomalies cannot be measured."
+        }
+      ],
+      "row_count": 1,
+      "all_rows_sha256": "03b6ab7d055589f898b2e39edc75ec03f160358eb115a0b6d5941678dd143700",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/06_forensics/04_timestamp_anomalies.sql",
+      "status": "unsupported",
+      "rows": [
+        {
+          "analysis_status": "unsupported",
+          "limitation": "Synthetic schema contains no status-history recorded_at timestamps; recorded-before-event anomalies cannot be measured."
+        }
+      ],
+      "row_count": 1,
+      "all_rows_sha256": "44fe83d8fd88f0d2a76f71d40cb9fb134206b109f6c82824235f93139e0c9351",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/07_driver_analysis/01_feb_mar_volume.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "month_start": "2026-02-01 00:00:00",
+          "targeted_accounts": 650,
+          "calls_made": 905,
+          "accounts_contacted": 273,
+          "accounts_paying": 274
+        },
+        {
+          "month_start": "2026-03-01 00:00:00",
+          "targeted_accounts": 595,
+          "calls_made": 1046,
+          "accounts_contacted": 310,
+          "accounts_paying": 318
+        }
+      ],
+      "row_count": 2,
+      "all_rows_sha256": "3b5a48113a601fb352b3f5b5f6be64f5acbc78feba04e3f93d74924bc0fb9d99",
+      "sample_truncated": false
+    },
+    {
+      "file": "sql/07_driver_analysis/02_dpd_decomposition.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "dpd_bucket": "dpd<=0",
+          "feb_recovery": "1107835.16",
+          "mar_recovery": "1342542.07",
+          "change": "234706.91",
+          "net_change": "216155.24",
+          "gross_movement": "1660138.46",
+          "share_of_net_change": 1.085825677878547,
+          "share_of_gross_movement": 0.14137791253869272,
+          "direction_vs_net": "SAME_DIRECTION"
+        },
+        {
+          "dpd_bucket": "1-30",
+          "feb_recovery": "2876735.52",
+          "mar_recovery": "2154743.91",
+          "change": "-721991.61",
+          "net_change": "216155.24",
+          "gross_movement": "1660138.46",
+          "share_of_net_change": -3.3401531695461095,
+          "share_of_gross_movement": 0.4348984300984148,
+          "direction_vs_net": "OFFSETTING"
+        },
+        {
+          "dpd_bucket": "31-60",
+          "feb_recovery": "1015546.57",
+          "mar_recovery": "1135433.76",
+          "change": "119887.19",
+          "net_change": "216155.24",
+          "gross_movement": "1660138.46",
+          "share_of_net_change": 0.5546346690461911,
+          "share_of_gross_movement": 0.07221517535350636,
+          "direction_vs_net": "SAME_DIRECTION"
+        },
+        {
+          "dpd_bucket": "61-90",
+          "feb_recovery": "341388.23",
+          "mar_recovery": "622605.36",
+          "change": "281217.13",
+          "net_change": "216155.24",
+          "gross_movement": "1660138.46",
+          "share_of_net_change": 1.3009961266726637,
+          "share_of_gross_movement": 0.169393780564544,
+          "direction_vs_net": "SAME_DIRECTION"
+        },
+        {
+          "dpd_bucket": "91-120",
+          "feb_recovery": "96058.39",
+          "mar_recovery": "247913.51",
+          "change": "151855.12",
+          "net_change": "216155.24",
+          "gross_movement": "1660138.46",
+          "share_of_net_change": 0.7025280534489934,
+          "share_of_gross_movement": 0.09147135835886845,
+          "direction_vs_net": "SAME_DIRECTION"
+        }
+      ],
+      "row_count": 6,
+      "all_rows_sha256": "c9c74897bdd0e5b40865313e2e624128c4421e6f20432c4bd71d5357da32fed9",
+      "sample_truncated": true
+    },
+    {
+      "file": "sql/08_counterfactual/01_identifiability_check.sql",
+      "status": "executed",
+      "rows": [
+        {
+          "object": "targeting intervention",
+          "conclusion": "not identifiable from the targeting and campaign fields in this package",
+          "required_input": "Requires a strategy-change date, a treatment definition and a control group or policy metadata"
+        }
+      ],
+      "row_count": 1,
+      "all_rows_sha256": "dda864fd340973947af2d97594862ccc30ce5b8c27c8ce87d209caa0ba4f1010",
+      "sample_truncated": false
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# The synthetic preview is compared byte-for-byte with generator output (LF line endings).
+docs/synthetic_sample/*.csv text eol=lf

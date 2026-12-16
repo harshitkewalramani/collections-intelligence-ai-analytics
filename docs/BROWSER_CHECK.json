@@ -1,0 +1,91 @@
+{
+  "run_at": "2026-12-16T17:35:43.377735+05:30",
+  "server": "streamlit on 127.0.0.1:8531, COLLECTIONS_DEMO=1; dedicated Neo4j 127.0.0.1:17687 loaded with the full synthetic graph",
+  "browser": "Microsoft Edge 159.0.4402.55 (Playwright, headless, prefers-color-scheme dark)",
+  "pages": [
+    {
+      "page": "Executive overview",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null
+    },
+    {
+      "page": "Ask your data",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null
+    },
+    {
+      "page": "Knowledge graph",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null,
+      "neo4j_panel": "match"
+    },
+    {
+      "page": "Root cause analysis",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": "Most payers (224 of 318, 70.4%) were neither targeted nor reached by an answered call in the period. Stages are measured independently, so this is not a sequential funnel and stage-to-stage conversion is not shown. Same-month overlap does not show that targeting or contact came before payment, or caused it."
+    },
+    {
+      "page": "Metric dictionary",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null
+    },
+    {
+      "page": "AI evaluation",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null
+    },
+    {
+      "page": "Data quality and governance",
+      "header_present": true,
+      "exceptions": 0,
+      "console_errors": [],
+      "page_errors": [],
+      "sidebar_disclosure": true,
+      "stale_claims_found": [],
+      "theme": "dark",
+      "funnel_caption": null
+    },
+    {
+      "page": "Ask your data (causal question)",
+      "exceptions": 0,
+      "console_errors": [],
+      "abstained_with_association": true
+    }
+  ]
+}

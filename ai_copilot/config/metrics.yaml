@@ -1,0 +1,415 @@
+# Semantic metric registry. The only place metric definitions live.
+# SQL placeholders: {select_dim} {joins} {group_by}; parameters $start (inclusive) and $end (exclusive).
+version: 1
+
+dimensions:
+  payments:
+    payment_method: {expr: "p.payment_method"}
+    loan_type: {expr: "a.loan_type", join: "JOIN accounts a ON a.account_id = p.account_id"}
+    risk_segment: {expr: "a.risk_segment", join: "JOIN accounts a ON a.account_id = p.account_id"}
+    dpd_bucket:
+      expr: "CASE WHEN a.dpd <= 0 THEN 'dpd<=0' WHEN a.dpd <= 30 THEN '1-30' WHEN a.dpd <= 60 THEN '31-60' WHEN a.dpd <= 90 THEN '61-90' WHEN a.dpd <= 120 THEN '91-120' ELSE '120+' END"
+      join: "JOIN accounts a ON a.account_id = p.account_id"
+    month: {expr: "strftime(p.event_at, '%Y-%m')"}
+  targeting:
+    recommended_channel: {expr: "t.recommended_channel"}
+    campaign_id: {expr: "t.campaign_id"}
+    campaign_channel: {expr: "c.channel", join: "JOIN campaigns c ON c.campaign_id = t.campaign_id"}
+    strategy_version: {expr: "c.strategy_version", join: "JOIN campaigns c ON c.campaign_id = t.campaign_id"}
+    loan_type: {expr: "a.loan_type", join: "JOIN accounts a ON a.account_id = t.account_id"}
+    risk_segment: {expr: "a.risk_segment", join: "JOIN accounts a ON a.account_id = t.account_id"}
+    month: {expr: "strftime(t.target_date, '%Y-%m')"}
+  calls:
+    direction: {expr: "k.direction"}
+    loan_type: {expr: "a.loan_type", join: "JOIN accounts a ON a.account_id = k.account_id"}
+    risk_segment: {expr: "a.risk_segment", join: "JOIN accounts a ON a.account_id = k.account_id"}
+    month: {expr: "strftime(k.event_at, '%Y-%m')"}
+
+# Terms with competing definitions. The assistant must ask which one is meant.
+ambiguous_terms:
+  "conversion": [payment_conversion, payment_success_rate]
+  "calls were answered": [contacted_accounts, contact_rate]
+  "answered calls": [contacted_accounts, contact_rate]
+  "recovery per targeted account": [gross_recovery_per_targeted_account, cohort_recovery_per_targeted_account]
+  "recovery per account": [gross_recovery_per_targeted_account, cohort_recovery_per_targeted_account, recovery_per_payer]
+  "performance": [gross_recovery, payment_conversion, contact_rate]
+  "efficiency": [cohort_recovery_per_targeted_account, gross_recovery_per_day, contact_rate]
+
+# Asked about often, but cannot be calculated honestly from this data.
+unsupported:
+  agent_productivity:
+    terms: [agent productivity, best agent, top agent, agent performance, which agent, agent recovered]
+    reason: "Agent labels are not verified employee identities; individual productivity is unsupported."
+  borrower_level:
+    terms: [borrower-level, per borrower, borrower recovery, repeat borrower, top borrower, unique borrowers, how many borrowers]
+    reason: "Borrower identifiers can conflict; person-level recovery is unsupported."
+  profitability:
+    terms: [roi, profit, profitability, cost per, cost of collection, savings, margin]
+    reason: "The package contains no cost, fee or revenue-share data."
+  churn_ltv:
+    terms: [churn, lifetime value, ltv, subscription, retention rate]
+    reason: "Collections data holds no subscription, retention or lifetime-value fields."
+  customer_satisfaction:
+    terms: [nps, net promoter score, customer satisfaction]
+    reason: "No customer satisfaction surveys, promoter ratings or NPS responses are available."
+  causal_campaign:
+    terms: [caused by the campaign, campaign caused, campaigns cause, incremental lift, incrementality, uplift, causal impact, caused the most, caused recovery, caused payments, caused the recovery]
+    reason: "There is no control group or strategy-change date, so causal effect is not identifiable. A randomized pilot would be needed."
+  employee_attrition:
+    terms: [employee attrition, employee turnover, staff turnover]
+    reason: "No employment start, exit or headcount records are available."
+  forecast:
+    terms: [forecast, predict, next month, next quarter, projection]
+    reason: "This system reports observed data only; no forecasting model has been built or validated."
+
+metrics:
+  gross_recovery:
+    name: Gross recovery
+    description: Money successfully collected in the period, whether or not any campaign touched the account.
+    technical_definition: Sum of amount for payments with payment_status SUCCESS, by payment event_at.
+    formula: SUM(amount) WHERE payment_status = 'SUCCESS'
+    numerator: Successful payment amount
+    denominator: null
+    grain: payment
+    sources: [payments]
+    dimension_set: payments
+    time_requirements: Any date range; data covers 1 Jan to 8 Aug 2026, so August is partial.
+    attribution: None (gross, non-attributed).
+    includes: SUCCESS payments in the locked recovery base.
+    excludes: FAILED, REVERSED and other statuses; quarantined conflicting duplicates.
+    unit: INR
+    synonyms: [gross recovery, total recovery, collections recovery, amount recovered, recovery, collections, did we collect, was collected, amount collected, did we recover, money recovered]
+    limitations: Monthly totals move with the number of days in the month.
+    validation: Matches success_recovery in sql/05_metrics/01_recovery_rate.sql.
+    sql: |
+      SELECT {select_dim} SUM(p.amount) AS value
+      FROM payments p {joins}
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end {group_by}
+
+  gross_recovery_per_day:
+    name: Gross recovery per calendar day
+    description: Gross recovery divided by the number of days in the period.
+    technical_definition: SUM(SUCCESS amount) / days between start and end.
+    formula: gross_recovery / calendar_days
+    numerator: Successful payment amount
+    denominator: Calendar days in the period
+    grain: period, per day
+    sources: [payments]
+    dimension_set: payments
+    time_requirements: Period fully inside the data window.
+    attribution: None.
+    includes: Same as gross recovery.
+    excludes: Same as gross recovery.
+    unit: INR per day
+    synonyms: [recovery per day, daily recovery, per day recovery, per calendar day, run rate]
+    limitations: Does not adjust for weekday mix or holidays.
+    validation: value x days equals gross_recovery.
+    sql: |
+      SELECT {select_dim} SUM(p.amount) AS numerator,
+             date_diff('day', CAST($start AS DATE), CAST($end AS DATE)) AS denominator,
+             SUM(p.amount) / date_diff('day', CAST($start AS DATE), CAST($end AS DATE)) AS value
+      FROM payments p {joins}
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end {group_by}
+
+  attributed_recovery:
+    name: Campaign-attributed recovery (30-day targeting)
+    description: Successful payments preceded by a targeting record for the account within 30 days.
+    technical_definition: Payments whose payment_id is ATTRIBUTED under campaign_attribution_v1.
+    formula: SUM(amount) WHERE SUCCESS AND attributed under campaign_attribution_v1
+    numerator: Attributed successful payment amount
+    denominator: null
+    grain: payment
+    sources: [payments, attribution]
+    dimension_set: payments
+    time_requirements: Payment date in range. The first 30 days of data have a shortened lookback.
+    attribution: campaign_attribution_v1, targeting-record based, 30-day window.
+    includes: SUCCESS payments with an ATTRIBUTED record.
+    excludes: Payments with no targeting record in the window.
+    unit: INR
+    synonyms: [attributed recovery, campaign-attributed recovery, campaign attributed recovery, campaign recovery]
+    limitations: Shows that targeting preceded payment, not that it caused it.
+    validation: Never exceeds gross_recovery.
+    sql: |
+      SELECT {select_dim} SUM(p.amount) AS value
+      FROM payments p {joins}
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end
+        AND p.payment_id IN (SELECT x.payment_id FROM attribution x
+                             WHERE x.attribution_version = 'campaign_attribution_v1'
+                               AND x.attribution_status = 'ATTRIBUTED') {group_by}
+
+  recovery_rate:
+    name: Recovery rate (locked definition)
+    description: Gross recovery as a share of outstanding balance on accounts that are past due.
+    technical_definition: SUCCESS amount in period / SUM(outstanding_amount) of accounts with dpd > 0 (static snapshot).
+    formula: gross_recovery / eligible_outstanding
+    numerator: Gross recovery
+    denominator: Outstanding amount of accounts with dpd > 0
+    grain: month
+    sources: [payments, accounts]
+    dimension_set: null
+    time_requirements: One calendar month; longer periods are not comparable.
+    attribution: None.
+    includes: All SUCCESS payments, including from accounts with dpd <= 0.
+    excludes: Outstanding of accounts with dpd <= 0 from the denominator.
+    unit: ratio
+    synonyms: [recovery rate]
+    limitations: The denominator is a single snapshot, so month-on-month change equals the change in gross recovery.
+    validation: Matches sql/05_metrics/01_recovery_rate.sql.
+    sql: |
+      SELECT SUM(p.amount) AS numerator,
+             (SELECT SUM(a.outstanding_amount) FROM accounts a WHERE a.dpd > 0) AS denominator,
+             SUM(p.amount) / (SELECT SUM(a.outstanding_amount) FROM accounts a WHERE a.dpd > 0) AS value
+      FROM payments p
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end
+
+  targeted_accounts:
+    name: Targeted accounts
+    description: Distinct accounts with at least one targeting record in the period.
+    technical_definition: COUNT(DISTINCT account_id) on golden targeting by target_date.
+    formula: COUNT(DISTINCT account_id)
+    numerator: Targeted accounts
+    denominator: null
+    grain: account per period
+    sources: [targeting]
+    dimension_set: targeting
+    time_requirements: Any date range. Distinct counts are not additive across periods.
+    attribution: None.
+    includes: All targeting statuses (queued, contacted, skipped, expired).
+    excludes: Nothing.
+    unit: accounts
+    synonyms: [targeted accounts, targeting reach, accounts targeted, accounts were targeted, reach]
+    limitations: Campaign-window quality is calculated separately using inclusive calendar dates. Grouped counts can overlap.
+    validation: Count distinct targeted accounts in the selected window.
+    sql: |
+      SELECT {select_dim} COUNT(DISTINCT t.account_id) AS value
+      FROM targeting t {joins}
+      WHERE t.target_date >= $start AND t.target_date < $end {group_by}
+
+  calls_made:
+    name: Calls made
+    description: Number of call records in the period.
+    technical_definition: COUNT(*) on golden calls by event_at.
+    formula: COUNT(call_id)
+    numerator: Calls
+    denominator: null
+    grain: call
+    sources: [calls]
+    dimension_set: calls
+    time_requirements: Any date range.
+    attribution: None.
+    includes: Inbound and outbound.
+    excludes: Quarantined conflicting call ids.
+    unit: calls
+    synonyms: [calls made, call volume, number of calls, total calls, how many calls, calls increase, calls decrease]
+    limitations: Activity measure, not outcome.
+    validation: Equals an independent CSV count of calls in the window (tests/test_benchmark.py).
+    sql: |
+      SELECT {select_dim} COUNT(*) AS value
+      FROM calls k {joins}
+      WHERE k.event_at >= $start AND k.event_at < $end {group_by}
+
+  contacted_accounts:
+    name: Contacted accounts
+    description: Distinct accounts with at least one answered call in the period.
+    technical_definition: COUNT(DISTINCT account_id) where call_status is ANSWERED.
+    formula: COUNT(DISTINCT account_id) WHERE call_status = 'ANSWERED'
+    numerator: Accounts with an answered call
+    denominator: null
+    grain: account per period
+    sources: [calls]
+    dimension_set: calls
+    time_requirements: Any date range.
+    attribution: None.
+    includes: Answered calls only.
+    excludes: WhatsApp, SMS and field contact.
+    unit: accounts
+    synonyms: [contacted accounts, contacted account, accounts contacted, accounts reached, accounts were contacted]
+    limitations: Voice only; accounts reached by SMS, WhatsApp or field visits are not counted.
+    validation: Equals an independent CSV count of distinct accounts with an ANSWERED call (tests/test_benchmark.py).
+    sql: |
+      SELECT {select_dim} COUNT(DISTINCT k.account_id) AS value
+      FROM calls k {joins}
+      WHERE k.call_status = 'ANSWERED' AND k.event_at >= $start AND k.event_at < $end {group_by}
+
+  contact_rate:
+    name: Contact rate
+    description: Share of calls that were answered.
+    technical_definition: Answered calls / all calls.
+    formula: COUNT(ANSWERED) / COUNT(*)
+    numerator: Answered calls
+    denominator: All calls
+    grain: call
+    sources: [calls]
+    dimension_set: calls
+    time_requirements: Any date range with calls.
+    attribution: None.
+    includes: Inbound and outbound calls.
+    excludes: Non-voice channels.
+    unit: ratio
+    synonyms: [contact rate, contact rates, answer rate, connect rate, connectivity, share of calls got answered, share of calls were answered, proportion of calls answered]
+    limitations: Call-level, not account-level.
+    validation: Matches sql/05_metrics/03_contact_rate.sql.
+    sql: |
+      SELECT {select_dim} COUNT(*) FILTER (WHERE k.call_status = 'ANSWERED') AS numerator,
+             COUNT(*) AS denominator,
+             COUNT(*) FILTER (WHERE k.call_status = 'ANSWERED') / COUNT(*) AS value
+      FROM calls k {joins}
+      WHERE k.event_at >= $start AND k.event_at < $end {group_by}
+
+  paying_accounts:
+    name: Paying accounts
+    description: Distinct accounts with a successful payment in the period.
+    technical_definition: COUNT(DISTINCT account_id) over SUCCESS payments.
+    formula: COUNT(DISTINCT account_id) WHERE payment_status = 'SUCCESS'
+    numerator: Paying accounts
+    denominator: null
+    grain: account per period
+    sources: [payments]
+    dimension_set: payments
+    time_requirements: Any date range.
+    attribution: None.
+    includes: SUCCESS payments.
+    excludes: Other statuses.
+    unit: accounts
+    synonyms: [paying accounts, accounts paying, accounts paid, payers, number of payers]
+    patterns:
+      - '\b(how many|number of|count of|count)(?: (?!targeted|contacted)\w+){0,3} accounts?(?: (?!targeted)\w+){0,6}? (paid|made (?:a |any |at least one |one or more )?(?:successful )?payments?|with (?:a |any |at least one )?successful payments?)\b'
+    limitations: Includes accounts that were never targeted.
+    validation: Equals an independent CSV count of distinct accounts with a SUCCESS payment (tests/test_benchmark.py).
+    sql: |
+      SELECT {select_dim} COUNT(DISTINCT p.account_id) AS value
+      FROM payments p {joins}
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end {group_by}
+
+  recovery_per_payer:
+    name: Recovery per paying account
+    description: Average amount recovered from each paying account.
+    technical_definition: Gross recovery / distinct paying accounts.
+    formula: SUM(amount) / COUNT(DISTINCT account_id)
+    numerator: Gross recovery
+    denominator: Paying accounts
+    grain: account per period
+    sources: [payments]
+    dimension_set: payments
+    time_requirements: Any date range; longer periods raise the value as accounts pay repeatedly.
+    attribution: None.
+    includes: SUCCESS payments.
+    excludes: Other statuses.
+    unit: INR per account
+    synonyms: [recovery per payer, recovery per paying account, ticket size]
+    limitations: Mean only; skew is not shown.
+    validation: value x paying_accounts equals gross_recovery.
+    sql: |
+      SELECT {select_dim} SUM(p.amount) AS numerator, COUNT(DISTINCT p.account_id) AS denominator,
+             SUM(p.amount) / COUNT(DISTINCT p.account_id) AS value
+      FROM payments p {joins}
+      WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end {group_by}
+
+  payment_success_rate:
+    name: Payment success rate
+    description: Share of payment records that succeeded.
+    technical_definition: SUCCESS payment rows / all payment rows.
+    formula: COUNT(SUCCESS) / COUNT(*)
+    numerator: Successful payment records
+    denominator: All payment records
+    grain: payment
+    sources: [payments]
+    dimension_set: payments
+    time_requirements: Any date range.
+    attribution: None.
+    includes: Every status in the denominator.
+    excludes: Quarantined records.
+    unit: ratio
+    synonyms: [payment success rate, success rate, transaction success]
+    patterns:
+      - '\b(share|proportion|percentage|percent|fraction|how often)\b(?: (?!accounts? )\w+){0,6}? (payments?|transactions?)\b(?: (?!accounts? )\w+){0,6}? (succeed\w*|success\w*|went through)\b'
+    limitations: Measures payment processing, not collection effectiveness.
+    validation: Between 0 and 1.
+    sql: |
+      SELECT {select_dim} COUNT(*) FILTER (WHERE p.payment_status = 'SUCCESS') AS numerator,
+             COUNT(*) AS denominator,
+             COUNT(*) FILTER (WHERE p.payment_status = 'SUCCESS') / COUNT(*) AS value
+      FROM payments p {joins}
+      WHERE p.event_at >= $start AND p.event_at < $end {group_by}
+
+  payment_conversion:
+    name: Targeted-account payment conversion
+    description: Share of accounts targeted in the period that also paid successfully in the same period.
+    technical_definition: Targeted accounts with any SUCCESS payment in the period / targeted accounts.
+    formula: paying_targeted_accounts / targeted_accounts
+    numerator: Targeted accounts that paid in the period
+    denominator: Targeted accounts
+    grain: account per period
+    sources: [targeting, payments]
+    dimension_set: targeting
+    time_requirements: Same window for targeting and payment; a payment may precede the targeting date.
+    attribution: Same-period overlap only, not attribution.
+    includes: All targeting statuses.
+    excludes: Payments by accounts not targeted.
+    unit: ratio
+    synonyms: [payment conversion, targeted conversion, conversion of targeted accounts]
+    patterns:
+      - '\b(share|proportion|percentage|percent|fraction) of targeted accounts(?: \w+){0,6}? (paid|made (?:a |any |at least one )?(?:successful )?payments?)\b'
+    limitations: Overlap does not show that targeting led to payment.
+    validation: Numerator never exceeds denominator.
+    sql: |
+      SELECT {select_dim}
+             COUNT(DISTINCT t.account_id) FILTER (WHERE pay.account_id IS NOT NULL) AS numerator,
+             COUNT(DISTINCT t.account_id) AS denominator,
+             COUNT(DISTINCT t.account_id) FILTER (WHERE pay.account_id IS NOT NULL) / COUNT(DISTINCT t.account_id) AS value
+      FROM targeting t
+      LEFT JOIN (SELECT DISTINCT p.account_id FROM payments p
+                 WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end) pay
+        ON pay.account_id = t.account_id {joins}
+      WHERE t.target_date >= $start AND t.target_date < $end {group_by}
+
+  gross_recovery_per_targeted_account:
+    name: Gross recovery per targeted account
+    description: All recovery in the period divided by targeted accounts.
+    technical_definition: Gross recovery / distinct targeted accounts.
+    formula: gross_recovery / targeted_accounts
+    numerator: Gross recovery (all accounts)
+    denominator: Targeted accounts
+    grain: period
+    sources: [payments, targeting]
+    dimension_set: null
+    time_requirements: Same window for both.
+    attribution: None.
+    includes: Recovery from accounts that were not targeted.
+    excludes: Nothing.
+    unit: INR per account
+    synonyms: [gross recovery per targeted account]
+    limitations: A decomposition ratio, not a yield; the numerator includes payers who were not targeted that month (see the funnel overlap for the period).
+    validation: value x targeted_accounts equals gross_recovery.
+    sql: |
+      WITH r AS (SELECT SUM(p.amount) AS amount FROM payments p
+                 WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end),
+           n AS (SELECT COUNT(DISTINCT t.account_id) AS accounts FROM targeting t
+                 WHERE t.target_date >= $start AND t.target_date < $end)
+      SELECT r.amount AS numerator, n.accounts AS denominator, r.amount / n.accounts AS value FROM r CROSS JOIN n
+
+  cohort_recovery_per_targeted_account:
+    name: Targeted-cohort recovery per account
+    description: Recovery from targeted accounts divided by targeted accounts.
+    technical_definition: SUCCESS amount from accounts targeted in the period / distinct targeted accounts.
+    formula: recovery_from_targeted / targeted_accounts
+    numerator: Recovery from accounts targeted in the period
+    denominator: Targeted accounts
+    grain: account per period
+    sources: [payments, targeting]
+    dimension_set: null
+    time_requirements: Same window for both.
+    attribution: Same-period overlap only.
+    includes: Targeted accounts only.
+    excludes: Recovery from untargeted accounts.
+    unit: INR per account
+    synonyms: [cohort recovery per targeted account, targeted cohort yield]
+    limitations: Overlap is not causation.
+    validation: Numerator never exceeds gross recovery.
+    sql: |
+      WITH cohort AS (SELECT DISTINCT t.account_id FROM targeting t
+                      WHERE t.target_date >= $start AND t.target_date < $end),
+           r AS (SELECT SUM(p.amount) AS amount FROM payments p JOIN cohort c ON c.account_id = p.account_id
+                 WHERE p.payment_status = 'SUCCESS' AND p.event_at >= $start AND p.event_at < $end),
+           n AS (SELECT COUNT(*) AS accounts FROM cohort)
+      SELECT r.amount AS numerator, n.accounts AS denominator, r.amount / n.accounts AS value FROM r CROSS JOIN n

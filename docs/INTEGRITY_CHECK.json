@@ -1,0 +1,46 @@
+{
+  "schema_valid": true,
+  "source_manifest_hash_mismatches": [],
+  "metric_comparisons": 112,
+  "metric_comparisons_passed": 112,
+  "orphan_foreign_keys": {
+    "payments.account_id": 0,
+    "payments.payment_id": 0,
+    "accounts.account_id": 0,
+    "calls.account_id": 0,
+    "calls.campaign_id": 0,
+    "calls.agent_id": 0,
+    "targeting.account_id": 0,
+    "targeting.campaign_id": 0,
+    "campaigns.campaign_id": 0,
+    "attribution.account_id": 0,
+    "attribution.payment_id": 0,
+    "digital_events.account_id": 0,
+    "field_visits.account_id": 0,
+    "field_visits.agent_id": 0,
+    "promises.account_id": 0,
+    "promises.agent_id": 0
+  },
+  "campaign_window": {
+    "definition": "Inclusive calendar dates: campaign start date <= target_date <= campaign end date; full snapshot.",
+    "total": 5040,
+    "comparable": 5040,
+    "unknown": 0,
+    "outside": 467,
+    "inside": 4573,
+    "outside_rate": 0.09265873015873016
+  },
+  "graph": {
+    "nodes": 7747,
+    "edges": 28642,
+    "ontology_errors": []
+  },
+  "metric_comparisons_definition": "CSV/Decimal oracle vs semantic registry, 14 metrics x Jan-Aug 2026 (August partial), rel_tol 1e-12; rerun 16 Dec 2026 after audit corrections",
+  "package_reproducibility": {
+    "files": 19,
+    "two_fresh_generations_identical": true,
+    "identical_to_shipped_demo_package": true,
+    "seed": 20260101,
+    "accounts": 3000
+  }
+}

@@ -1,0 +1,9 @@
+source_table,raw_rows,clean_rows,exact_duplicates_removed,quarantined_rows,golden_active_rows
+accounts,3000,3000,0,0,3000
+campaigns,24,24,0,0,24
+targeting,5040,5040,0,0,5040
+calls,7543,7469,74,22,7447
+payments,2837,2809,28,8,2801
+digital_events,6806,6806,0,0,6806
+field_visits,716,716,0,0,716
+promises,867,867,0,0,867

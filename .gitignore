@@ -1,0 +1,29 @@
+# Local datasets, the generated synthetic demo (data/demo/) and anything derived: never commit
+data/
+*.duckdb
+*.duckdb.wal
+*.duckdb.synthetic.json
+*.building
+# Raw or sanitized dataset packages and extracts, wherever they are placed
+*.zip
+*.csv
+*.parquet
+*.db
+*.sqlite
+# Only exception: the 8-row preview of the SYNTHETIC demo data (checked by test_synthetic.py)
+!docs/synthetic_sample/
+!docs/synthetic_sample/*.csv
+# Environments, caches, secrets, private notes
+.venv/
+.cache/
+.local/
+.env
+.env.*
+!.env.example
+.vscode/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Generated output
+ai_copilot/build/
+ai_copilot/eval/runs/
