@@ -17,7 +17,7 @@ An end-to-end analytics project for a loan-collections business. It takes raw, m
 | **AI copilot** | Tool-calling agent (Gemini through its OpenAI-compatible API, or Anthropic), RAG over methodology documents, read-only Text-to-SQL, and checks that every number in an answer is grounded in tool results |
 | **Knowledge graph** | NetworkX graph of accounts, payments, campaigns, metrics and lineage (7,747 nodes, 28,642 relationships), mirrored to a local Neo4j with named Cypher queries |
 | **Application** | Seven-page Streamlit app with a dark theme |
-| **Evidence** | 334 automated tests; an independent oracle that recomputes every metric; saved evaluation runs, including failed live-model attempts |
+| **Evidence** | 326 passing automated tests, plus 8 optional native Neo4j tests skipped by default; an independent oracle that recomputes every metric; saved evaluation runs, including failed live-model attempts |
 
 ## 2. Business problem and objectives
 
@@ -163,17 +163,29 @@ Each kind of evidence is reported separately. None is presented as another.
 | Kind | Result | Date |
 |---|---|---|
 | **Automated tests, default mode** (LLM providers mocked, native Neo4j off) | **326 passed, 8 skipped** (the 8 opt-in native Neo4j tests), 0 failed | 18 Dec 2026 |
-| **Automated tests, native Neo4j enabled** | **332 passed, 0 skipped**, 0 failed (3 of 4 runs; one run had a single failure that did not reproduce) | 17 Dec 2026 |
+| **Automated tests, native Neo4j enabled** | **332 passed, 0 skipped**, 0 failed (3 of 4 runs; one run had a single failure that did not reproduce). This was before the 2 request-counter tests were added; it has not been re-run since | 17 Dec 2026 |
 | **Metric oracle** | 14 metrics × 8 months = **112/112** values match an independent CSV/Decimal recomputation | 17 Dec 2026 |
 | **Reproducibility** | Two fresh generations are byte-identical (19/19 files) to each other and to the shipped package | 17 Dec 2026 |
 | **SQL templates** | 16 templates: 14 executed, 2 explicitly unsupported (the synthetic data lacks the history fields they need), 0 failed | 17 Dec 2026 |
 | **App** | All 7 pages render with 0 exceptions (Streamlit AppTest); earlier Edge browser check: 7/7 pages clean | 17 / 16 Dec 2026 |
 | **Deterministic benchmark (rules mode, no LLM)** | 60/60 on the frozen benchmark; 24/24 on a 24-case challenge set (it was 20/24 before the routing fixes) | 16 Dec 2026 |
-| **Live Gemini (free tier)** | 5 attempts, 15 demonstrations: 4 received genuine model responses: RAG with citations, tool calling with Neo4j lineage, an abstention on an unanswerable question, and the Text-to-SQL answer withheld below. The rest failed on HTTP 503, timeouts or the daily free-tier quota and were labelled as fallback. **No live accuracy has been measured.** | 16 / 18 Dec 2026 |
+| **Live Gemini (free tier)** | Genuine Gemini responses in 4 of 15 attempted demonstrations; see below. **No live accuracy has been measured.** | 16 / 18 Dec 2026 |
 
 **Read these carefully:**
 - The benchmark scores are **diagnostics, not blind accuracy**. The same author wrote the cases and the code, and the challenge cases were inspected before the fixes.
-- In the live Text-to-SQL demonstration, Gemini wrote SQL whose rows matched the oracle exactly, but its explanation stated 369 payments instead of 329. The grounding check caught the unsupported figure and withheld the answer. That is the safeguard working, not a correct answer. Grouped SQL results now carry exact `verified_totals` (329 payments, ₹6,784,534.01 for this question). On 18 December Gemini's new SQL returned exactly these rows and totals, but the provider failed before Gemini wrote its explanation. A correct live Gemini explanation is therefore still unobserved.
+
+**Live Gemini validation (free tier, `gemini-3.6-flash`):**
+
+| Capability | Result |
+|---|---|
+| RAG with citations | **Demonstrated.** Gemini answered from the methodology documents with citations and no grounding warnings |
+| Tool calling and Neo4j lineage | **Demonstrated.** Gemini called the graph tool and answered the lineage question from the local graph and Neo4j |
+| Abstention | **Demonstrated.** Gemini searched the documents, found no evidence and declined to answer the question about board-meeting minutes |
+| Text-to-SQL generation and execution | **Demonstrated.** Gemini wrote valid read-only aggregate SQL, and the result rows match an independent pandas check exactly (June 2026: 329 successful payments, ₹6,784,534.01). The read-only guard rejected one non-aggregated query |
+| Text-to-SQL final numerical explanation | **Not confirmed.** On 16 December Gemini's explanation stated 369 payments instead of 329, and the grounding check withheld it. Results now include exact `verified_totals`, but on 18 December the provider failed before Gemini wrote an explanation |
+| Root-cause recommendation | **Not demonstrated.** Gemini selected the right tools, but provider overload and the daily quota stopped every attempt. Only the rule-based fallback answered |
+
+Provider overload (HTTP 503), timeouts and the daily free-tier quota (about 20 requests) interrupted the other attempts. Every fallback is labelled and none is counted as a model answer. All attempts, failures included, are in [integration setup](docs/INTEGRATION_SETUP.md#live-gemini-attempts-16-december-2026-executed-free-tier-no-billing-activated) and the [raw results](docs/evidence/live_gemini/).
 
 Details: [testing](docs/TESTING.md), [evaluation](docs/EVALUATION.md), [integration setup and live attempts](docs/INTEGRATION_SETUP.md), [raw live results](docs/evidence/live_gemini/), [SQL run record](docs/SQL_CHECK.json), [integrity record](docs/INTEGRITY_CHECK.json), [browser record](docs/BROWSER_CHECK.json).
 
@@ -187,7 +199,7 @@ Details: [testing](docs/TESTING.md), [evaluation](docs/EVALUATION.md), [integrat
 │   ├── eval/                   # Oracle, scorer, benchmark and challenge questions, saved results
 │   ├── scripts/                # Data generation, report, Neo4j install and sync, live smoke test
 │   ├── sql/                    # Demo query used by the copilot
-│   └── tests/                  # 332 pytest tests
+│   └── tests/                  # pytest suite: 326 pass by default, 8 optional Neo4j tests skipped
 ├── sql/                        # Layered SQL templates (raw → golden → metrics → forensics)
 ├── docs/
 │   ├── screenshots/            # App screenshots (synthetic data)
@@ -249,7 +261,7 @@ Observed behaviour in rules mode (no LLM), except where marked.
 **Limitations**
 - The data is synthetic. Its rates are design choices, not real collections estimates.
 - The analysis is associational. No causal effect, ROI or profitability is established, and the pilot is proposed, not run.
-- Live model accuracy is unmeasured: free-tier quotas and outages stopped the live attempts before a live benchmark could run.
+- Live model accuracy is unmeasured: free-tier quotas and outages stopped the live attempts before a live benchmark could run. A grounded live Gemini explanation for Text-to-SQL, and a live root-cause answer, have not been observed.
 - The benchmark and challenge sets were written by the project author, so they do not measure generalisation. A credible accuracy figure needs blind cases written by someone else.
 - The grounding check is heuristic. It catches numbers that appear in no tool result, not every semantic error.
 - This is a portfolio project. It is not deployed and not production-hardened.
