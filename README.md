@@ -172,7 +172,7 @@ Each kind of evidence is reported separately. None is presented as another.
 | **Live Gemini (free tier)** | Genuine Gemini responses in 4 of 15 attempted demonstrations; see below. **No live accuracy has been measured.** | 16 / 18 Dec 2026 |
 
 **Read these carefully:**
-- The benchmark scores are **diagnostics, not blind accuracy**. The same author wrote the cases and the code, and the challenge cases were inspected before the fixes.
+- The benchmark scores are **diagnostics, not blind accuracy**. 
 
 **Live Gemini validation (free tier, `gemini-3.6-flash`):**
 
