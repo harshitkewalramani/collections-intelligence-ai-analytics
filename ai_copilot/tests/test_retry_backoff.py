@@ -176,3 +176,26 @@ def test_eval_runner_stops_and_keeps_partial_results_on_daily_quota(monkeypatch)
     assert summary["stopped_early"] and "daily" in summary["stopped_early"]
     assert summary["questions_not_run"] > 0 and summary["total"] + summary["questions_not_run"] == 24
     assert summary["genuine_provider_responses"] == 0
+
+
+def test_request_counter_includes_retries_and_statuses():
+    calls, sleeps = [], []
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503) if len(calls) == 1 else httpx.Response(200, json=OK)
+    p = provider(handler, sleeps)
+    p.start("s", "u", []).send()
+    assert p.requests_sent == 2 and p.status_log == ["503", "200"]
+
+
+def test_request_counter_records_daily_quota_and_stops():
+    def handler(request):
+        return httpx.Response(429, json={"error": {"status": "RESOURCE_EXHAUSTED", "message": "quota", "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure",
+             "violations": [{"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}})
+    p = provider(handler, [])
+    with pytest.raises(llm.QuotaExhaustedError):
+        p.start("s", "u", []).send()
+    with pytest.raises(llm.QuotaExhaustedError):
+        p.start("s", "u", []).send()
+    assert p.requests_sent == 1 and p.status_log == ["429"]

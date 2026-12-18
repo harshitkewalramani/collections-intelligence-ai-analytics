@@ -6,7 +6,14 @@ Every figure here comes from a command that was actually run. Each kind of evide
 - **Live provider:** genuine Gemini calls.
 - **Native Neo4j:** a real local server.
 
-## Latest run (17 December 2026)
+## Latest run (18 December 2026)
+
+| Check | Command | Result |
+|---|---|---|
+| Full suite, default mode | `LLM_PROVIDER= pytest ai_copilot/tests -q` | **326 passed, 8 skipped, 0 failed** (about 77 s). The 2 new tests cover the provider request counter, which counts retries and stops on a daily-quota 429. The 8 skips are the opt-in native Neo4j tests. |
+| Live Gemini | `live_smoke.py --demo 1 --demo 3 --demo 5`, then `--demo 1 --demo 3` | 1 genuine pass (demo 5, abstention) and 3 fallbacks; the second run stopped on the daily free-tier 429. See [INTEGRATION_SETUP.md](INTEGRATION_SETUP.md#live-gemini-attempts-18-december-2026-executed-free-tier-no-billing-activated). |
+
+## Previous run (17 December 2026)
 
 | Check | Command | Result |
 |---|---|---|

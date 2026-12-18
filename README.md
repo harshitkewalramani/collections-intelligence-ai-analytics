@@ -17,7 +17,7 @@ An end-to-end analytics project for a loan-collections business. It takes raw, m
 | **AI copilot** | Tool-calling agent (Gemini through its OpenAI-compatible API, or Anthropic), RAG over methodology documents, read-only Text-to-SQL, and checks that every number in an answer is grounded in tool results |
 | **Knowledge graph** | NetworkX graph of accounts, payments, campaigns, metrics and lineage (7,747 nodes, 28,642 relationships), mirrored to a local Neo4j with named Cypher queries |
 | **Application** | Seven-page Streamlit app with a dark theme |
-| **Evidence** | 332 automated tests; an independent oracle that recomputes every metric; saved evaluation runs, including failed live-model attempts |
+| **Evidence** | 334 automated tests; an independent oracle that recomputes every metric; saved evaluation runs, including failed live-model attempts |
 
 ## 2. Business problem and objectives
 
@@ -162,18 +162,18 @@ Each kind of evidence is reported separately. None is presented as another.
 
 | Kind | Result | Date |
 |---|---|---|
-| **Automated tests, default mode** (LLM providers mocked, native Neo4j off) | **324 passed, 8 skipped** (the 8 opt-in native Neo4j tests), 0 failed | 17 Dec 2026 |
+| **Automated tests, default mode** (LLM providers mocked, native Neo4j off) | **326 passed, 8 skipped** (the 8 opt-in native Neo4j tests), 0 failed | 18 Dec 2026 |
 | **Automated tests, native Neo4j enabled** | **332 passed, 0 skipped**, 0 failed (3 of 4 runs; one run had a single failure that did not reproduce) | 17 Dec 2026 |
 | **Metric oracle** | 14 metrics × 8 months = **112/112** values match an independent CSV/Decimal recomputation | 17 Dec 2026 |
 | **Reproducibility** | Two fresh generations are byte-identical (19/19 files) to each other and to the shipped package | 17 Dec 2026 |
 | **SQL templates** | 16 templates: 14 executed, 2 explicitly unsupported (the synthetic data lacks the history fields they need), 0 failed | 17 Dec 2026 |
 | **App** | All 7 pages render with 0 exceptions (Streamlit AppTest); earlier Edge browser check: 7/7 pages clean | 17 / 16 Dec 2026 |
 | **Deterministic benchmark (rules mode, no LLM)** | 60/60 on the frozen benchmark; 24/24 on a 24-case challenge set (it was 20/24 before the routing fixes) | 16 Dec 2026 |
-| **Live Gemini (free tier)** | 3 attempts, 11 demonstrations: 3 received genuine model responses, the rest failed on HTTP 503/429 and were labelled as fallback. **No live accuracy has been measured.** | 16 Dec 2026 |
+| **Live Gemini (free tier)** | 5 attempts, 15 demonstrations: 4 received genuine model responses: RAG with citations, tool calling with Neo4j lineage, an abstention on an unanswerable question, and the Text-to-SQL answer withheld below. The rest failed on HTTP 503, timeouts or the daily free-tier quota and were labelled as fallback. **No live accuracy has been measured.** | 16 / 18 Dec 2026 |
 
 **Read these carefully:**
 - The benchmark scores are **diagnostics, not blind accuracy**. The same author wrote the cases and the code, and the challenge cases were inspected before the fixes.
-- In the live Text-to-SQL demonstration, Gemini wrote SQL whose rows matched the oracle exactly, but its explanation stated 369 payments instead of 329. The grounding check caught the unsupported figure and withheld the answer. That is the safeguard working, not a correct answer.
+- In the live Text-to-SQL demonstration, Gemini wrote SQL whose rows matched the oracle exactly, but its explanation stated 369 payments instead of 329. The grounding check caught the unsupported figure and withheld the answer. That is the safeguard working, not a correct answer. Grouped SQL results now carry exact `verified_totals` (329 payments, ₹6,784,534.01 for this question). On 18 December Gemini's new SQL returned exactly these rows and totals, but the provider failed before Gemini wrote its explanation. A correct live Gemini explanation is therefore still unobserved.
 
 Details: [testing](docs/TESTING.md), [evaluation](docs/EVALUATION.md), [integration setup and live attempts](docs/INTEGRATION_SETUP.md), [raw live results](docs/evidence/live_gemini/), [SQL run record](docs/SQL_CHECK.json), [integrity record](docs/INTEGRITY_CHECK.json), [browser record](docs/BROWSER_CHECK.json).
 

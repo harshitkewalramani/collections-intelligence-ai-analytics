@@ -240,6 +240,8 @@ class OpenAICompatibleProvider:
         self.min_interval = 0.0
         self.last_request = 0.0
         self.quota_exhausted = False  # set on a per-day quota 429; later calls fail locally without a request
+        self.requests_sent = 0  # HTTP requests actually sent, retries included (usage evidence)
+        self.status_log: list[str] = []  # one entry per sent request: HTTP status or transport error name
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self.client = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout, transport=transport)
 
@@ -252,13 +254,16 @@ class OpenAICompatibleProvider:
                 self.sleep(delay)
             self.last_request = time.monotonic()
             retry_after = None
+            self.requests_sent += 1
             try:
                 response = self.client.post("/chat/completions", json=payload)
             except httpx.TransportError as exc:  # includes timeouts
+                self.status_log.append(type(exc).__name__)
                 if attempt == self.max_retries:
                     raise LLMError(f"Request failed after {attempt + 1} attempts: {type(exc).__name__}") from exc
                 log.warning("Provider transport error (%s); retry %d of %d", type(exc).__name__, attempt + 1, self.max_retries)
             else:
+                self.status_log.append(str(response.status_code))
                 if response.status_code < 400:
                     try:
                         return response.json()

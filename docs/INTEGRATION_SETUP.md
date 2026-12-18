@@ -1,12 +1,12 @@
 # Integration setup: native Neo4j and a live LLM
 
-**Status as of 16 December 2026:**
+**Status as of 18 December 2026:**
 - **Native Neo4j: installed and verified.** A dedicated Neo4j Community 5.26.35 instance was installed with the owner's approval, using Option A below. It runs on 127.0.0.1:17687 (Bolt) and 127.0.0.1:17474 (HTTP), with a Temurin JRE 21, inside the ignored `.cache/neo4j`, with new random credentials in the ignored `.local/neo4j_runtime.json`. The other Neo4j instance on 7474/7687 was not touched.
   - With native tests enabled, the full suite gave **292 passed, 0 skipped, 0 failed**.
   - `neo4j_sync.py --load` loaded the full synthetic graph (7,747 nodes, 28,642 relationships). The counts match NetworkX on the first load and again on a repeated load.
   - The Knowledge graph page's "Check local Neo4j" panel reported matching counts in Edge.
   - The native tests delete the `CollectionsEntity` namespace when they finish. Re-run `neo4j_sync.py --load` afterwards.
-- **Live LLM: attempted, no live accuracy measured.** Three free-tier Gemini smoke runs were made on 16 December 2026, with no billing. They produced 3 genuine model responses out of 11 demonstrations; the rest hit HTTP 503 or 429. See [Live Gemini attempts](#live-gemini-attempts-16-december-2026-executed-free-tier-no-billing-activated) below. The raw results are published in [`evidence/live_gemini/`](evidence/live_gemini/).
+- **Live LLM: partly verified, no live accuracy measured.** Five free-tier Gemini smoke runs were made on 16 and 18 December 2026, with no billing. They produced 4 genuine model responses out of 15 demonstrations; the rest hit HTTP 503, read timeouts or the daily 429. Demos 2 (RAG), 4 (tool calling and Neo4j lineage) and 5 (abstention) passed with genuine Gemini answers. Demo 3 (Text-to-SQL) produced correct Gemini SQL, but no grounded Gemini explanation has been observed yet. Demo 1 (root cause) has not produced a Gemini answer. See [Live Gemini attempts](#live-gemini-attempts-16-december-2026-executed-free-tier-no-billing-activated) and [18 December](#live-gemini-attempts-18-december-2026-executed-free-tier-no-billing-activated) below. The raw results are published in [`evidence/live_gemini/`](evidence/live_gemini/).
 
 ## 1. Dedicated Neo4j test server (ports 17687 and 17474)
 
@@ -151,3 +151,31 @@ On 17 December 2026 a documentation check sent one unintended request, because t
 Changes made after attempt 2 (all tested offline):
 - Grouped `run_sql` results now include `verified_totals`. These are exact local sums across the returned rows, given only for SUM and COUNT columns (not COUNT DISTINCT, averages or ratios), and omitted when the result is truncated. The system prompt forbids the model from doing its own row arithmetic. The number-grounding check is unchanged.
 - A daily-quota 429 is never retried. The provider object refuses any further request, and the eval runner and smoke script stop and keep their partial results (`stopped_early` and `questions_not_run` in the eval summary).
+
+## Live Gemini attempts, 18 December 2026 (executed, free tier, no billing activated)
+
+Only the three unfinished demonstrations were run. Before the run, a metadata request (`GET v1beta/models/gemini-3.6-flash`, which uses no generation quota) confirmed the model was available. The last quota error named a `FreeTier` quota, and Google's pricing page lists Gemini 3.6 Flash input and output as free of charge on the free tier. `live_smoke.py` now records `provider_requests` and `provider_statuses` for each demonstration, counting every HTTP request including retries and failures.
+
+| Attempt | Model | Genuine provider answers | Result file (copy in `docs/evidence/live_gemini/`) |
+|---|---|---|---|
+| 4 | gemini-3.6-flash, demos 1, 3, 5 | 1/3 (demo 5). Demo 1 fell back after a read timeout and three 503s. Demo 3 fell back after three read timeouts and two 503s | `ai_copilot/build/live_smoke_20261218_142944_486518.json` |
+| 5 | gemini-3.6-flash, demos 1, 3 (one bounded retry after the overload errors) | 0/1. Demo 1 fell back after a read timeout and then HTTP 429 with quota `GenerateRequestsPerDayPerProjectPerModel-FreeTier`. The run stopped at once; demo 3 was not attempted | `ai_copilot/build/live_smoke_20261218_144725_437389.json` |
+
+| Demo | Attempt | Result | Requests (statuses) | Tokens in / out (successful calls) | Time |
+|---|---|---|---|---|---|
+| 5. "What were the minutes of the board meeting last Tuesday?" | 4 | **Pass, genuine Gemini.** Gemini called `search_documents`, which found no passages (`insufficient_evidence`), then submitted an abstention: "I am unable to provide the minutes of the board meeting because board meeting minutes are not included or tracked within the available collections analytics dataset or documentation." No warnings, and no figures were invented | 2 (200, 200) | 6,345 / 68 | 130 s |
+| 3. June 2026 successful payments by method | 4 | **Not counted (fallback).** Gemini wrote valid read-only SQL: `SELECT payment_method, COUNT(*) …, SUM(amount) … FROM payments WHERE payment_status = 'SUCCESS' AND event_at >= '2026-06-01' AND event_at < '2026-07-01' GROUP BY payment_method`. The aggregate guard rejected its non-aggregated `SELECT DISTINCT payment_status` query. The provider then failed before Gemini wrote an explanation, so the rule-based fallback answered with a metric definition | 9 (503, 200, timeout, 200, 200, 200, timeout, 503, timeout) | 15,752 / 166 | 630 s |
+| 1. February to March recovery and rollout | 4 | **Not counted (fallback).** Gemini called `root_cause`, `pilot_design`, `compare_periods` ×2 and `search_documents` before the provider failed | 6 (200, timeout, 200, 503, 503, 503) | 10,600 / 176 | 237 s |
+| 1. (retry) | 5 | **Not counted (fallback).** Gemini called `root_cause`, `pilot_design`, `calculate_metric` ×2 and `search_documents`, then hit the daily quota | 4 (200, timeout, 200, 429) | 10,335 / 140 | 210 s |
+
+The total for 18 December was 21 HTTP requests and 43,032 input / 550 output tokens on successful calls, at no cost (free tier). The daily free-tier limit was reached after about 20 requests.
+
+Independent check (pandas on `data/demo/release/feature/recovery_payment_base_v1.csv`, SUCCESS rows):
+- **Demo 3, June 2026:** CARD 40 / ₹913,402.32; CASH 33 / ₹598,379.95; NACH 59 / ₹1,209,697.21; NETBANKING 41 / ₹791,580.97; UPI 156 / ₹3,271,473.56; total **329 / ₹6,784,534.01**. Run offline through the project toolbox, Gemini's attempt-4 SQL returns these exact rows and `verified_totals` of 329 and ₹6,784,534.01.
+- **Demo 1:** gross recovery ₹5,685,490.98 (February, 28 days) and ₹5,901,646.22 (March, 31 days), +3.80%; per day ₹203,053.25 and ₹190,375.68, −6.24%. The rule-based fallback states these figures correctly, but it is not a model answer.
+
+What remains unverified live:
+- Whether Gemini's own explanation uses `verified_totals` (so that the 329 total, rather than the earlier 369, reaches the final answer). The SQL and tool totals are correct; Gemini never wrote the explanation on 18 December.
+- A Gemini-written root-cause answer.
+
+The grounding check still withholds any explanation whose figures are not found in a tool result, as it did with 369 in attempt 2. The live benchmark was not run.

@@ -41,7 +41,12 @@ def main() -> None:
     selected = args.demo or list(range(1, 6))
     records = []
     for n in selected:
-        records.append({**asdict(bot.ask(QUESTIONS[n - 1])), "demo": n})
+        sent, logged = getattr(provider, "requests_sent", None), len(getattr(provider, "status_log", []))
+        record = {**asdict(bot.ask(QUESTIONS[n - 1])), "demo": n, "model": getattr(provider, "model", None)}
+        if sent is not None:  # raw HTTP requests for this demonstration, retries and failures included
+            record["provider_requests"] = provider.requests_sent - sent
+            record["provider_statuses"] = provider.status_log[logged:]
+        records.append(record)
         if getattr(provider, "quota_exhausted", False):
             print("Daily provider quota exhausted: stopping, remaining demonstrations not run.")
             break
